@@ -1,1 +1,350 @@
-toto
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Relief | Profil GPX</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="vendor/gpxparser.min.js"></script>
+    <script defer src="vendor/chart.umd.js"></script>
+    <script defer src="vendor/lucide.min.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="index.html" aria-label="Relief, accueil">
+        <i data-lucide="mountain"></i>
+        relief<span>GPX</span>
+      </a>
+      <span class="privacy">
+        <i data-lucide="shield-check"></i>
+        Vos traces restent sur cet appareil
+      </span>
+      <button class="button primary" id="open-file">
+        <i data-lucide="upload"></i>
+        Importer un GPX
+      </button>
+      <input
+        id="file-input"
+        type="file"
+        accept=".gpx,application/gpx+xml,application/xml,text/xml"
+        hidden
+      />
+    </header>
+
+    <main>
+      <section class="heading">
+        <div>
+          <p class="eyebrow">LE PARCOURS, EN RELIEF</p>
+          <h1 id="route-name">La cr&ecirc;te des Aiguilles</h1>
+          <p class="route-meta" id="route-meta">Chargement du profil&hellip;</p>
+        </div>
+        <span class="badge" id="source-badge">D&eacute;monstration</span>
+      </section>
+
+      <p id="status" class="status" role="status" aria-live="polite" hidden></p>
+
+      <section class="totals" aria-label="Bilan du parcours">
+        <div class="metric">
+          <span>Distance totale</span>
+          <strong id="total-distance">--</strong>
+        </div>
+        <div class="metric ascent">
+          <span
+            ><i data-lucide="arrow-up-right"></i> D&eacute;nivel&eacute;
+            positif</span
+          >
+          <strong id="total-up">--</strong>
+        </div>
+        <div class="metric descent">
+          <span
+            ><i data-lucide="arrow-down-right"></i> D&eacute;nivel&eacute;
+            n&eacute;gatif</span
+          >
+          <strong id="total-down">--</strong>
+        </div>
+        <div class="metric">
+          <span>Altitude min. / max.</span>
+          <strong class="altitude-range" id="altitude-range">--</strong>
+        </div>
+      </section>
+
+      <section class="profile" aria-labelledby="profile-title">
+        <div class="profile-toolbar">
+          <div>
+            <h2 id="profile-title">Profil d'altitude</h2>
+            <span class="axis-caption"
+              >Altitude (m) &middot; Distance (km)</span
+            >
+          </div>
+          <div class="chart-tools">
+            <fieldset class="smoothing">
+              <legend>Lissage</legend>
+              <div class="segments">
+                <label>
+                  <input type="radio" name="smoothing" value="0" />
+                  <span>Brut</span>
+                </label>
+                <label>
+                  <input type="radio" name="smoothing" value="20" checked />
+                  <span>20 m</span>
+                </label>
+                <label>
+                  <input type="radio" name="smoothing" value="50" />
+                  <span>50 m</span>
+                </label>
+                <label>
+                  <input type="radio" name="smoothing" value="100" />
+                  <span>100 m</span>
+                </label>
+              </div>
+            </fieldset>
+            <button
+              class="icon-button"
+              id="export-csv"
+              title="Exporter les mesures en CSV"
+              aria-label="Exporter les mesures en CSV"
+            >
+              <i data-lucide="download"></i>
+            </button>
+          </div>
+        </div>
+
+        <div
+          class="inflection-controls"
+          role="group"
+          aria-label="D&eacute;tection des ruptures de pente"
+        >
+          <div class="inflection-switches">
+            <label class="inflection-toggle">
+              <input id="show-inflections" type="checkbox" />
+              <span class="yellow-dot"></span>
+              Rep&egrave;res de pente
+              <span id="inflection-count" aria-live="polite">--</span>
+            </label>
+            <label class="inflection-toggle">
+              <input id="extrema-only" type="checkbox" checked />
+              Sommets et creux uniquement
+            </label>
+          </div>
+          <label class="inflection-setting" for="slope-threshold">
+            <span>
+              <span id="slope-threshold-label">Relief minimal</span>
+              <output id="slope-threshold-value" for="slope-threshold"
+                >12 m</output
+              >
+            </span>
+            <input
+              id="slope-threshold"
+              type="range"
+              min="1"
+              max="30"
+              step="1"
+              value="8"
+            />
+          </label>
+          <label class="inflection-setting" for="slope-window">
+            <span>
+              Distance de chaque c&ocirc;t&eacute;
+              <output id="slope-window-value" for="slope-window">300 m</output>
+            </span>
+            <input
+              id="slope-window"
+              type="range"
+              min="50"
+              max="1000"
+              step="25"
+              value="300"
+            />
+          </label>
+        </div>
+
+        <div
+          class="manual-toolbar"
+          role="group"
+          aria-label="Rep&egrave;res personnels"
+        >
+          <span id="manual-count" class="manual-count" aria-live="polite">
+            Rep&egrave;res personnels (0)
+          </span>
+          <label class="manual-placement">
+            <input id="place-manual" type="checkbox" />
+            <i data-lucide="map-pin-plus"></i>
+            Placement
+          </label>
+          <button
+            id="pin-current"
+            class="button secondary"
+            title="&Eacute;pingler le point s&eacute;lectionn&eacute;"
+            aria-label="&Eacute;pingler le point s&eacute;lectionn&eacute;"
+          >
+            <i data-lucide="pin"></i>
+            &Eacute;pingler
+          </button>
+          <select
+            id="manual-selection"
+            aria-label="Rep&egrave;re personnel s&eacute;lectionn&eacute;"
+            disabled
+          >
+            <option value="">Choisir un rep&egrave;re</option>
+          </select>
+          <input
+            id="manual-color"
+            class="marker-color"
+            type="color"
+            value="#cf4273"
+            title="Couleur du rep&egrave;re"
+            aria-label="Couleur du rep&egrave;re"
+          />
+          <button
+            id="delete-manual"
+            class="icon-button"
+            title="Supprimer le rep&egrave;re s&eacute;lectionn&eacute;"
+            aria-label="Supprimer le rep&egrave;re s&eacute;lectionn&eacute;"
+            disabled
+          >
+            <i data-lucide="trash-2"></i>
+          </button>
+          <fieldset id="manual-categories" class="manual-categories" disabled>
+            <legend>Cat&eacute;gories du rep&egrave;re</legend>
+            <label
+              ><input type="checkbox" name="manual-category" value="etape" />
+              &Eacute;tape</label
+            >
+            <label
+              ><input type="checkbox" name="manual-category" value="ravito" />
+              Ravito</label
+            >
+            <label
+              ><input type="checkbox" name="manual-category" value="eau" />
+              Eau</label
+            >
+            <label
+              ><input type="checkbox" name="manual-category" value="bh" />
+              BH</label
+            >
+          </fieldset>
+        </div>
+
+        <div
+          id="chart-scroll"
+          class="chart-scroll"
+          tabindex="0"
+          role="region"
+          aria-label="Profil et encarts des rep&egrave;res"
+        >
+          <div id="chart-stage" class="chart-stage">
+            <div id="chart-wrap" class="chart-wrap">
+              <canvas
+                id="profile-chart"
+                tabindex="0"
+                role="img"
+                aria-label="Profil distance altitude interactif. Fl&egrave;ches gauche et droite pour d&eacute;placer le point s&eacute;lectionn&eacute;"
+              ></canvas>
+              <div
+                id="interval-labels"
+                class="interval-labels"
+                role="list"
+                aria-label="Bilans entre les rep&egrave;res personnels"
+              ></div>
+              <div
+                id="point-labels"
+                class="point-labels"
+                role="list"
+                aria-label="Valeurs fixes des rep&egrave;res"
+              ></div>
+              <div id="point-category-icons" class="point-category-icons"></div>
+            </div>
+            <div
+              id="time-axis"
+              class="time-axis"
+              role="group"
+              aria-label="Temps &eacute;coul&eacute;, pauses incluses"
+              hidden
+            >
+              <div id="time-ticks" class="time-ticks"></div>
+              <span class="time-caption"
+                >Temps &eacute;coul&eacute; &middot; pauses incluses</span
+              >
+            </div>
+          </div>
+        </div>
+        <p id="time-unavailable" class="time-unavailable" hidden>
+          Temps indisponible : horodatages GPX absents, incomplets ou non
+          chronologiques.
+        </p>
+
+        <div class="distance-slider">
+          <span>0 km</span>
+          <input
+            id="position"
+            type="range"
+            min="0"
+            max="100"
+            value="0"
+            step="1"
+            aria-label="Position sur le parcours"
+          />
+          <span id="distance-end">--</span>
+        </div>
+
+        <div class="selection-bar" aria-live="polite" aria-atomic="true">
+          <div class="selection-label">
+            <span class="live-dot"></span>
+            <span>AU POINT S&Eacute;LECTIONN&Eacute;</span>
+          </div>
+          <div>
+            <span>Distance</span>
+            <strong id="point-distance">--</strong>
+            <small id="point-time" hidden></small>
+          </div>
+          <div>
+            <span>Altitude</span>
+            <strong id="point-altitude">--</strong>
+          </div>
+          <div class="ascent">
+            <span>D+ cumul&eacute;</span>
+            <strong id="point-up">--</strong>
+          </div>
+          <div class="descent">
+            <span>D&minus; cumul&eacute;</span>
+            <strong id="point-down">--</strong>
+          </div>
+        </div>
+        <p id="slope-detail" class="slope-detail" role="status">
+          Aucune rupture s&eacute;lectionn&eacute;e
+        </p>
+      </section>
+
+      <section
+        class="import-zone"
+        id="drop-zone"
+        aria-label="Import de fichier GPX"
+      >
+        <div class="import-symbol"><i data-lucide="file-up"></i></div>
+        <div>
+          <h2>Votre prochain parcours</h2>
+          <p>D&eacute;posez un fichier GPX ici</p>
+        </div>
+        <button class="button secondary" id="browse-file">
+          <i data-lucide="folder-open"></i>
+          Parcourir
+        </button>
+      </section>
+
+      <footer>
+        <span
+          ><i data-lucide="map-pin"></i> Relief &middot; Explorateur de
+          traces</span
+        >
+        <button id="demo" class="text-button">
+          Parcours de d&eacute;monstration
+        </button>
+      </footer>
+    </main>
+    <noscript
+      >Activez JavaScript pour ouvrir vos fichiers GPX et afficher leur
+      profil.</noscript
+    >
+  </body>
+</html>
